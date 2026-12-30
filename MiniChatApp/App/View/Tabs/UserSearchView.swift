@@ -9,6 +9,7 @@ import SwiftUI
 
 struct UserSearchView: View {
     @State private var searchVM = UserSearchViewModel()
+    @FocusState private var isSearchFocused: Bool
     
     var body: some View {
         
@@ -24,6 +25,7 @@ struct UserSearchView: View {
                     .foregroundStyle(.secondary)
                 
                 TextField("Search users", text: $searchVM.searchText)
+                    .focused($isSearchFocused)
                 
                 Button{ searchVM.searchText = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -52,6 +54,9 @@ struct UserSearchView: View {
             
             
             content
+                .dismissKeyboardOnTap {
+                    isSearchFocused = false
+                }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         

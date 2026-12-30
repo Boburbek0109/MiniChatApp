@@ -57,6 +57,12 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function isValidAvatarID(data) {
+      return !('avatarID' in data)
+        || (data.avatarID is string
+            && data.avatarID.matches('avatar_(0[1-9]|1[0-9]|20)'));
+    }
+
     // Public documents accept only PublicProfile fields.
     // Private data is stored in /users/{userId}/private/profile.
     match /users/{userId} {
@@ -65,8 +71,9 @@ service cloud.firestore {
       allow create, update: if isSignedIn()
                             && request.auth.uid == userId
                             && request.resource.data.uid == userId
+                            && isValidAvatarID(request.resource.data)
                             && request.resource.data.keys().hasOnly([
-                              'uid', 'username', 'bio', 'avatarURL',
+                              'uid', 'username', 'bio', 'avatarURL', 'avatarID',
                               'visibleEmail', 'visibleBirthDate'
                             ]);
 

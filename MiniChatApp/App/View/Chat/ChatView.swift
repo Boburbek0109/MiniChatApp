@@ -7,11 +7,13 @@
 
 import SwiftUI
 import FirebaseCore
+import FirebaseFirestore
 
 struct ChatView: View {
     @State private var chatVM = ChatViewModel()
     @State private var composerState = MessageComposerState()
     @State private var inputPanelHeight: CGFloat = 56
+    @FocusState private var isInputFocused: Bool
 
     let receiver: AppUser
 
@@ -29,46 +31,48 @@ struct ChatView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 0) {
-
+                
                 if chatVM.isLoadingMessages {
                     ProgressView("Loading messages...")
                         .tint(.purple)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if chatVM.messages.isEmpty {
-                    ContentUnavailableView(
-                        "No messages yet",
-                        systemImage: "bubble.left.and.bubble.right",
-                        description: Text("Send the first message")
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
-                            LazyVStack(spacing: 12) {
-                                ForEach(chatVM.messages) { message in
-                                    MessageRow(message: message)
-                                        .id(message.id)
+                            if chatVM.messages.isEmpty {
+                                ContentUnavailableView(
+                                    "No messages yet",
+                                    systemImage: "bubble.left.and.bubble.right",
+                                    description: Text("Send the first message"))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                LazyVStack(spacing: 12) {
+                                    ForEach(chatVM.messages) { message in
+                                        MessageRow(message: message)
+                                            .id(message.id)
+                                    }
                                 }
+                                .padding(.horizontal, 16)
+                                .padding(.top, 20)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.top, 20)
                         }
                         .scrollEdgeEffectHidden(true, for: .bottom)
                         .contentMargins(.bottom, inputPanelHeight + 4, for: .scrollContent)
                         .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                        .defaultScrollAnchor(chatVM.messages.isEmpty ? .center : .top, for: .alignment)
                         .onChange(of: chatVM.messages.count, initial: true) {
                             if let lastMessageId = chatVM.messages.last?.id {
-                                Task {
-                                    await chatVM.markChatAsRead(receiverId: receiver.uid)
-                                }
-                                withAnimation {
-                                    proxy.scrollTo(lastMessageId, anchor: .bottom)
-                                }
+                                Task { await chatVM.markChatAsRead(receiverId: receiver.uid) }
+                                withAnimation { proxy.scrollTo(lastMessageId, anchor: .bottom) }
                             }
+                            
                         }
                     }
                 }
             }
+        }
+        .dismissKeyboardOnTap {
+            isInputFocused = false
         }
         .overlay(alignment: .bottom){
             VStack(spacing: 8){
@@ -88,6 +92,7 @@ struct ChatView: View {
                         .padding(.vertical, 10)
                         .frame(minHeight: 44)
                         .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                        .focused($isInputFocused)
 
                     Button {
                         Task {
@@ -144,7 +149,9 @@ struct ChatView: View {
                                 .fontWeight(.bold)
                         }
                         .overlay {
-                            if let avatarURL = receiver.avatarURL,
+                            if let avatarID = receiver.avatarID {
+                                AvatarView(avatarID: avatarID, size: 32)
+                            } else if let avatarURL = receiver.avatarURL,
                                let url = URL(string: avatarURL) {
                                 AsyncImage(url: url) { image in
                                     image

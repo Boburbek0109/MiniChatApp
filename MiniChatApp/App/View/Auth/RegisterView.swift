@@ -9,6 +9,11 @@ import SwiftUI
 
 struct RegisterView: View {
     
+    private enum Field: Hashable {
+        case email
+        case password
+        case confirmPassword
+    }
     @Environment(AuthViewModel.self) private var authVM
     @Environment(\.dismiss) private var dismiss
     
@@ -18,6 +23,7 @@ struct RegisterView: View {
     
     @State private var showPassword = false
     @State private var showConfirmPassword = false
+    @FocusState private var focusedField: Field?
     
     var body: some View {
         ScrollView{
@@ -39,8 +45,11 @@ struct RegisterView: View {
                 
                 VStack(spacing: 16) {
                     TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(.blue))
+                        .focused($focusedField, equals: .email)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .password }
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .padding(10)
@@ -57,6 +66,9 @@ struct RegisterView: View {
                                 SecureField("Password", text: $password, prompt: Text("Password").foregroundStyle(.red))
                             }
                         }
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .confirmPassword }
+                        .focused($focusedField, equals: .password)
                         .textContentType(.newPassword)
                         
                         Button{
@@ -82,6 +94,9 @@ struct RegisterView: View {
                                     .foregroundStyle(.red))
                             }
                         }
+                        .submitLabel(.done)
+                        .onSubmit { focusedField = nil }
+                        .focused($focusedField, equals: .confirmPassword)
                         .textContentType(.newPassword)
                         
                         Button{
@@ -142,6 +157,13 @@ struct RegisterView: View {
                 }
             }
             .padding(.horizontal, 15)
+            .background{
+                Color.clear
+                    .contentShape(.rect)
+                    .dismissKeyboardOnTap {
+                        focusedField = nil
+                    }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
     }

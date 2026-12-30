@@ -15,7 +15,10 @@ struct DummySideBar: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let avatarURL = profileVM.avatarURL,
+            if let avatarID = profileVM.avatarID {
+                AvatarView(avatarID: avatarID, size: 52)
+                    .padding(.bottom, 15)
+            } else if let avatarURL = profileVM.avatarURL,
                let url = URL(string: avatarURL) {
                 
                 AsyncImage(url: url) { image in

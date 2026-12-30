@@ -12,17 +12,21 @@ struct UserSearchRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: URL(string: user.avatarURL ?? "")) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Image(systemName: "person.crop.circle.fill")
-                    .resizable()
-                    .foregroundStyle(.secondary)
+            if let avatarID = user.avatarID {
+                AvatarView(avatarID: avatarID, size: 48)
+            } else {
+                AsyncImage(url: URL(string: user.avatarURL ?? "")) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } placeholder: {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundStyle(.secondary)
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(Circle())
             }
-            .frame(width: 48, height: 48)
-            .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: 3) {
                 if user.username.isEmpty {

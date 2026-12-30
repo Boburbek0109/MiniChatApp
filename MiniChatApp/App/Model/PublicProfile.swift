@@ -13,6 +13,7 @@ struct PublicProfile: Codable {
     var username: String
     var bio: String
     var avatarURL: String?
+    var avatarID: String?
     var visibleEmail: String?
     var visibleBirthDate: Date?
 }

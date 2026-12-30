@@ -59,7 +59,12 @@ struct ProfileHeader: View {
             Rectangle()
                 .fill(.black)
             
-            if let avatarURL = profileVM.avatarURL,
+            if let avatarID = profileVM.avatarID {
+                Image(avatarID)
+                    .resizable()
+                    .scaledToFill()
+                
+            } else if let avatarURL = profileVM.avatarURL,
                let url = URL(string: avatarURL) {
                 
                 AsyncImage(url: url) { image in

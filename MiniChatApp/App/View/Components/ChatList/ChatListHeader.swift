@@ -9,11 +9,14 @@ import SwiftUI
 
 struct ChatListHeader: View{
     @Environment(ProfileViewModel.self) private var profileVM
+    @Environment(NetworkMonitor.self) private var netMonitor
     
     var body: some View{
         VStack(alignment: .leading){
             HStack(spacing: 16) {
-                if let avatarURL = profileVM.avatarURL,
+                if let avatarID = profileVM.avatarID {
+                    AvatarView(avatarID: avatarID, size: 52)
+                } else if let avatarURL = profileVM.avatarURL,
                    let url = URL(string: avatarURL) {
                     
                     AsyncImage(url: url) { image in
@@ -38,14 +41,18 @@ struct ChatListHeader: View{
                     Text(profileVM.username.isEmpty ? "UserName" : profileVM.username)
                         .font(.system(size: 24, weight: .bold))
                     
-                    HStack{
-                        Circle()
-                            .fill(.green)
-                            .frame(width: 8, height: 8)
-                        Text("Online")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color(.lightGray))
-                                  
+                    if let online = netMonitor.isConnected {
+                        HStack{
+                            Circle()
+                                .fill(online ? .green : .gray)
+                                .frame(width: 8, height: 8)
+                            Text(online ? "Online" :  "Offline")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color(.lightGray))
+                                .contentTransition(.opacity)
+                                      
+                        }
+                        .animation(.easeInOut(duration: 3), value: online)
                     }
                 }
             }

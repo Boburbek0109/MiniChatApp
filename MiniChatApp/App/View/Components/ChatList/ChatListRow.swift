@@ -24,7 +24,9 @@ struct ChatListRow: View {
                 ChatView(receiver: user)
             } label: {
                 HStack(spacing: 16) {
-                    if let avatarURL = user.avatarURL,
+                    if let avatarID = user.avatarID {
+                        AvatarView(avatarID: avatarID, size: 52)
+                    } else if let avatarURL = user.avatarURL,
                        let url = URL(string: avatarURL) {
                     
                     AsyncImage(url: url) { image in

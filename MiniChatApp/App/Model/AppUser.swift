@@ -17,6 +17,7 @@ struct AppUser: Codable, Hashable, Identifiable {
     let email: String
     var bio: String
     var avatarURL: String?
+    var avatarID: String?
     var birthDate: Date?
     
 }

@@ -17,6 +17,7 @@ struct MiniChatAppApp: App {
     
     @State private var authVM: AuthViewModel
     @State private var profileVM: ProfileViewModel
+    @State private var networkMonitor = NetworkMonitor()
     
     init(){
         FirebaseApp.configure()
@@ -29,10 +30,15 @@ struct MiniChatAppApp: App {
             ContentView()
                 .environment(authVM)
                 .environment(profileVM)
+                .environment(networkMonitor)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: authVM.user?.uid) { _, _ in
                     profileVM.clearProfile() }
                 .task {
                     await authVM.monitorAuthState()
+                }
+                .task {
+                    await networkMonitor.startMonitor()
                 }
                 .preferredColorScheme(appTheme.colorScheme)
                 .dynamicTypeSize(appTextSize.dynamicTypeSize)

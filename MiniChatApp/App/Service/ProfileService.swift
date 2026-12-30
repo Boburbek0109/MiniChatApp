@@ -51,6 +51,7 @@ final class ProfileService {
             email: email,
             bio: publicProfile.bio,
             avatarURL: publicProfile.avatarURL,
+            avatarID: publicProfile.avatarID,
             birthDate: privateProfile.birthDate)
     }
 
@@ -60,7 +61,7 @@ final class ProfileService {
         var privateProfile = try await fetchPrivateProfile()
         privateProfile.birthDate = profile.birthDate
         
-        var publicProfile = PublicProfile.init(uid: uid, username: profile.username, bio: profile.bio, avatarURL: profile.avatarURL)
+        var publicProfile = PublicProfile.init(uid: uid, username: profile.username, bio: profile.bio, avatarURL: profile.avatarURL, avatarID: profile.avatarID)
         
         if privateProfile.isEmailPublic {
             publicProfile.visibleEmail = Auth.auth().currentUser?.email
@@ -124,6 +125,7 @@ final class ProfileService {
             email: publicProfile.visibleEmail ?? "",
             bio: publicProfile.bio,
             avatarURL: publicProfile.avatarURL,
+            avatarID: publicProfile.avatarID,
             birthDate: publicProfile.visibleBirthDate)
     }
     
@@ -141,6 +143,7 @@ final class ProfileService {
                 email: publicProfile.visibleEmail ?? "",
                 bio: publicProfile.bio,
                 avatarURL: publicProfile.avatarURL,
+                avatarID: publicProfile.avatarID,
                 birthDate: publicProfile.visibleBirthDate)
         }
     }
@@ -155,6 +158,7 @@ final class ProfileService {
             username: "",
             bio: "",
             avatarURL: nil,
+            avatarID: nil,
             visibleEmail: nil,
             visibleBirthDate: nil)
         let publicData = try Firestore.Encoder().encode(newProfile)
@@ -209,7 +213,7 @@ final class ProfileService {
         }
         
         let currentProfile = try await fetchCurrentUserProfile()
-        var publicProfile = PublicProfile.init(uid: uid, username: currentProfile.username, bio: currentProfile.bio, avatarURL: currentProfile.avatarURL)
+        var publicProfile = PublicProfile.init(uid: uid, username: currentProfile.username, bio: currentProfile.bio, avatarURL: currentProfile.avatarURL, avatarID: currentProfile.avatarID)
         
         if profile.isEmailPublic {
             publicProfile.visibleEmail = Auth.auth().currentUser?.email

@@ -1,64 +1,80 @@
-# Правила Firebase: текущий этап
+# MiniChatApp Firebase security rules
 
-Файлы `firestore.rules` и `storage.rules` — согласованный вариант для текущих
-личных чатов. Создание файлов не публикует правила в Firebase. Для публикации
-нужно скопировать каждый файл в Rules соответствующего продукта.
+[firestore.rules](firestore.rules) covers profiles, chats, and messages.
+[storage.rules](storage.rules) covers profile photos uploaded to Cloud Storage.
+The app uses Firebase Authentication for both services. A Git commit does not
+deploy rules. Each service has its own Rules editor and deployment history.
 
-## Проверки перед завершением этапа
+## Profiles and avatars
 
-Новый комплект проверен чтением Swift-кода и документации, но не выполнялся в
-Firestore Emulator: в доступном окружении отсутствует Java Runtime.
-Результаты предыдущих проверок не считаются автоматическим тестом нового файла.
+| Path | Who can read | Who can write |
+| --- | --- | --- |
+| `users/{uid}` | Any signed-in user | Only the owner, with a matching UID on create and update |
+| `users/{uid}/private/profile` | Only the owner | Only the owner can create and update |
+| `profile_images/{uid}.jpg` in Storage | Any signed-in user through the SDK | Only the owner |
 
-- Регистрация, поиск пользователей, сохранение своего профиля работают.
-- Первый отправитель создаёт чат и сообщение одной batch-операцией.
-- Второй участник отвечает; первый снова отвечает, без ошибки permissions.
-- Существующие чаты читаются; отметка прочтения не вызывает ошибку permissions.
-- Постороннему UID запрещены чтение и запись сообщений чужого чата.
-- Запрещены замена участника, создание чата с одним/повторяющимся/третьим UID.
-- Запрещены подмена senderId, receiverId, senderEmail и chatId сообщения,
-  пустой текст, произвольная дата, лишние поля и редактирование сообщения.
-- Автор-участник может удалить своё сообщение; другой участник — нет.
-- Удаление документа чата клиентом запрещено до реализации корректной очистки.
-- Для аватара: свой JPEG 100000 байт разрешён; чужой путь, JPEG 6291456 байт,
-  text/plain и запись без авторизации запрещены. Свой файл можно удалить.
+Public profiles allow `uid`, `username`, `bio`, `avatarURL`, `avatarID`,
+`visibleEmail`, and `visibleBirthDate`. The app stores the birthday and
+visibility preferences in the private document. It copies email and birthday
+to the public fields only when the user opts in. Review legacy public records
+separately. Updating rules does not remove fields from existing documents.
 
-Проверки запретов делаются симуляцией или в эмуляторе, не порчей реальных данных.
-Для проверки первого сообщения требуется именно batch; отдельная симуляция
-создания сообщения без родительского чата не проверяет этот сценарий.
+The app bundles 20 avatars in its asset catalog. Firestore stores the chosen
+name in `avatarID`. Profiles without this field remain valid. If present, the
+value must be a string from `avatar_01` through `avatar_20`. To clear it, omit
+the key when replacing a document or delete the field in a partial update.
+An explicit null is invalid. Keep the picker, asset catalog, and
+`isValidAvatarID` in sync when adding more avatars.
 
-## Изменения относительно последних правил из переписки
+The app still reads legacy `avatarURL` values. Gallery uploads are disabled.
+The Storage rules allow JPEG uploads larger than zero bytes and at most
+5 MiB, and let the owner delete their file. The MIME check uses metadata
+provided by the client. Treat tokenized download URLs as shareable links.
 
-- Собраны ранее согласованные проверки участников, сообщений и аватаров.
-- Добавлены соответствие uid профиля ID документа, соответствие ID чата его
-  участникам при создании и запрет менять поле id чата на другое значение.
-- У сообщения проверяются набор полей и email отправителя из auth-токена.
-  После смены email может понадобиться обновление токена/повторный вход.
-- Создание и удаление чата теперь не симметричны: удаление отключено, поскольку
-  оно отсутствует в интерфейсе и не удаляет автоматически подколлекцию messages.
+## Chats and messages
 
-## Не закрытые этим этапом вопросы
+- A chat has two distinct participant UIDs. Its ID combines them with an
+  underscore. Only participants may read and update it. Updates must preserve
+  the participant set and document ID. Clients cannot delete chats.
+- A message must contain exactly `chatId`, `senderId`, `receiverId`,
+  `messages`, and `createdAt`. The sender must match the authenticated user,
+  the receiver must be the other participant, and the text must be nonempty.
+  The app trims whitespace and writes a server timestamp.
+- Sending writes the chat and message in a single batch. The rules use
+  `getAfter()` to check membership even for the first message in a new chat.
+  Participants may read messages. Only the author can delete their message
+  while still a participant. Clients cannot edit messages.
+- The client maintains the chat summary and per-user unread counters.
+  The rules do not verify every summary or counter change against a message.
+  Deleting a message does not automatically update the summary.
 
-Это не завершённый аудит безопасности и не основание считать весь пункт №5 готовым.
+## Verification checklist
 
-- В users смешаны публичные и личные поля. Авторизованные пользователи по-прежнему
-  могут читать чужие email и birthDate. Нужны изменение схемы и Swift-кода (пункт №6).
-- participants защищены, но lastMessage, lastSenderId, updatedAt и unreadCounts
-  не привязаны правилами к конкретной записи сообщения. Для строгой проверки
-  потребуется согласовать схему/операции клиента или доверенный сервер.
-- В ChatService setData использует ключи unreadCounts с точками, а markChatAsRead
-  использует updateData с путями полей. Семантику и хранение счётчиков нужно
-  отдельно проверить; эти правила не объявляют их защищёнными от подмены.
-- Разрешение удаления своего сообщения не обновляет сводку чата автоматически.
-- До создания родительского чата подписка на messages может получать отказ.
-  Восстановление после собственной отправки не покрывает все гонки и случаи,
-  когда первое сообщение отправляет другой участник.
-- Временный null в createdAt при ожидании serverTimestamp остаётся отложенной
-  проблемой декодирования; правила записи её не исправляют.
-- Storage проверяет заявленный MIME-тип, а не содержимое JPEG. Доступ по download
-  URL с токеном также требует отдельного рассмотрения при требованиях приватности.
-- Ограничение длины текста, защита от массовых запросов и проверка существования
-  аккаунта получателя этим этапом не вводились.
+Use the Rules Playground or the Firebase Emulator Suite for denied writes.
+Use the emulator for batched writes. The Swift unit tests do not exercise
+Firebase security rules.
 
-После проверки этого комплекта можно вернуться к пункту №1 (безопасная загрузка
-профиля), сохранив перечисленные вопросы открытыми в списке работ.
+1. As the owner, save a profile without `avatarID`, then with `avatar_01`
+   and `avatar_20`. Confirm that another signed-in account can read the public
+   profile but cannot change it or read the private document.
+2. Expect rejection for `avatar_00`, `avatar_21`, `avatar_1`, null, numbers,
+   extra public fields, a mismatched UID, and signed-out writes.
+3. Confirm that toggling birthday and email visibility preserves the avatar
+   and removes hidden values from the public document.
+4. Send a first message and a reply from separate accounts. Check unread
+   counters and mark the conversation as read. Deny access to a third user.
+5. Reject participant changes, duplicate UIDs, forged senders or receivers,
+   extra message fields, empty text, client-chosen timestamps, and edits.
+6. When testing Storage, allow an owner's 100 KB JPEG. Reject another user's
+   path, a 6 MiB file, a text file, and anonymous writes.
+
+## Deployment
+
+Compare the current published version with the local file before publishing.
+For an avatar ID change, publish only the Firestore rules. Keep the last
+known working version available for rollback. After deployment, save an
+avatar in MiniChat, reopen the profile, and verify it from another account.
+
+[Firebase rules deployment guide](https://firebase.google.com/docs/rules/manage-deploy)
+· [Field restrictions](https://firebase.google.com/docs/firestore/security/rules-fields)
+· [Rules testing](https://firebase.google.com/docs/rules/unit-tests)

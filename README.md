@@ -8,7 +8,7 @@ A personal iOS learning project built with SwiftUI and Firebase. MiniChatApp sup
 - **Personal chats:** live message updates, timestamps, latest-message previews, and conversations ordered by recent activity.
 - **Unread messages:** a separate counter for each participant, badges in the chat list, and an Unread tab. Opening a conversation marks its messages as read.
 - **User search:** partial, case-insensitive matching by name or publicly shared email. Empty and whitespace-only queries return no results.
-- **Profiles:** editable name, bio, optional birthday, and an avatar selected from the photo library and uploaded to Firebase Storage.
+- **Profiles:** editable name, bio, optional birthday, and a choice of 20 built-in avatars. Gallery uploads are currently disabled.
 - **Privacy settings:** controls for sharing email and birthday, with public and private profile documents stored separately.
 - **Profile recovery:** an existing signed-in account can create missing profile documents without replacing documents that already exist.
 - **Interface:** Home, Search, Unread, and Profile tabs; a gesture-driven side menu; theme and text-size preferences; and a chat composer with glass effects.
@@ -23,7 +23,7 @@ Message sending rejects blank text and blocks repeated sends while a request is 
 | State and logic | `@Observable`, `@MainActor`, `async/await` |
 | Authentication | Firebase Authentication |
 | Chats and profiles | Cloud Firestore |
-| Avatar storage | Firebase Storage |
+| Avatars | Xcode asset catalog and a Firestore avatar ID, with support for legacy photo URLs |
 | Dependencies | Swift Package Manager |
 | Tests | Swift Testing (`@Test`, `#expect`) |
 
@@ -37,8 +37,8 @@ The current project targets **iOS 26.5 or later** and is configured with **Xcode
 2. Allow Xcode to resolve the Swift Package Manager dependencies.
 3. Create a Firebase project and register an Apple app whose bundle identifier matches the app target. The repository currently uses `com.sobirjanovbobur.MiniChatApp`; use a matching Firebase registration if you change it.
 4. Download your own `GoogleService-Info.plist`, place it in `MiniChatApp/`, and ensure it belongs to the **MiniChatApp** app target. This file is excluded from Git. See the [Firebase Apple setup guide](https://firebase.google.com/docs/ios/setup).
-5. Enable **Email/Password** sign-in in Firebase Authentication. Set up **Cloud Firestore** and **Firebase Storage** in the same Firebase project.
-6. Publish the contents of [firestore.rules](firestore.rules) and [storage.rules](storage.rules) in the corresponding Firebase Rules editors. Keeping these files in the repository does not deploy them.
+5. Enable **Email/Password** sign-in in Firebase Authentication and set up **Cloud Firestore**. Built-in avatars do not require Cloud Storage.
+6. Publish [firestore.rules](firestore.rules) in the Firestore Rules editor. If using Cloud Storage for legacy photos, review [storage.rules](storage.rules) separately. Keeping these files in the repository does not deploy them.
 7. For the chat-list query, create a collection-scoped composite index on `chats` with `participants` set to **Array contains** and `updatedAt` set to **Descending**. If Firestore reports a missing index, follow the link in its error message; see [Firestore index setup](https://firebase.google.com/docs/firestore/query-data/indexing).
 8. Select the **MiniChatApp** scheme and an iPhone simulator, then run with **⌘R**. For a physical device, select your own signing team.
 
@@ -66,17 +66,17 @@ MiniChatAppTests/                 # Three test suites in one test target
 
 | Path | Contents |
 | --- | --- |
-| `users/{uid}` | Name, bio, avatar URL, and optional publicly shared email/birthday |
+| `users/{uid}` | Name, bio, optional `avatarID`, legacy `avatarURL`, and optional publicly shared email/birthday |
 | `users/{uid}/private/profile` | Birthday and visibility preferences; access restricted to the owner |
 | `chats/{chatId}` | Two participants, last message, update time, and `unreadCounts` keyed by UID |
 | `chats/{chatId}/messages/{messageId}` | Sender, receiver, text, chat ID, and creation time |
-| Storage: `profile_images/{uid}.jpg` | User avatar |
+| Storage: `profile_images/{uid}.jpg` | Legacy uploaded photo |
 
 Chat IDs are formed from the two sorted user IDs joined with an underscore. Sending a message writes the message and updates the chat summary in one batch. Message listening starts after the parent chat exists, including when the other participant sends the first message.
 
 Public profiles are readable by signed-in users. The app exposes another user's email to search only when it is present in their public profile. Older database records may still contain legacy fields; this repository does not include an automatic migration for existing data.
 
-The rules restrict chat access to participants and avatar writes to the owner. Chat summaries and unread counts are still updated by the client; the rules do not validate every summary change against a matching message. Firebase rule behavior is not covered by the unit tests below. [FIREBASE_RULES.md](FIREBASE_RULES.md) contains earlier development notes, some of which predate the current profile and chat changes.
+The rules restrict chat access to participants and avatar writes to the owner. The client updates chat summaries and unread counts. The rules do not validate every summary change against a matching message. See [FIREBASE_RULES.md](FIREBASE_RULES.md) for access rules and a verification checklist.
 
 ## Tests
 

@@ -11,12 +11,13 @@ import UIKit
 
 @MainActor
 @Observable
-final class ProfileViewModel{
+final class ProfileViewModel {
     var profile: AppUser?
     
     var username = ""
     var bio = ""
     var avatarURL: String?
+    var avatarID: String?
     var birthDate = Date()
     var hasBirthday = false
     
@@ -33,6 +34,7 @@ final class ProfileViewModel{
         guard let profile else  { return false }
         
         return selectedImageData != nil ||
+        avatarID != profile.avatarID ||
         username.trimmingCharacters(in: .whitespacesAndNewlines) != profile.username ||
         bio.trimmingCharacters(in: .whitespacesAndNewlines) != profile.bio ||
         (hasBirthday ? birthDate : nil) != profile.birthDate
@@ -50,6 +52,7 @@ final class ProfileViewModel{
             username = profile.username
             bio = profile.bio
             avatarURL = profile.avatarURL
+            avatarID = profile.avatarID
             
             if let birthDate = profile.birthDate{
                 self.birthDate = birthDate
@@ -100,6 +103,7 @@ final class ProfileViewModel{
             profile.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
             profile.bio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
             profile.avatarURL = finalPhotoURL
+            profile.avatarID = avatarID
             profile.birthDate = hasBirthday ? birthDate : nil
             
             try await profileService.updateProfile(profile)
@@ -138,6 +142,7 @@ final class ProfileViewModel{
         username = ""
         bio = ""
         avatarURL = nil
+        avatarID = nil
         selectedImageData = nil
         errorMessage = nil
         isProfileMissing = false

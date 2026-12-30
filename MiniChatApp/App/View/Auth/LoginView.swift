@@ -9,12 +9,19 @@ import SwiftUI
 
 struct LoginView: View{
     
+    private enum Field: Hashable {
+        case email
+        case password
+    }
+    
     @Environment(AuthViewModel.self) private var authVM
     
     @State private var email = ""
     @State private var password = ""
     @State private var showPassword = false
     @State private var resetPasswordMessage: String?
+    
+    @FocusState private var focusedField: Field?
     
     private var isFormValid: Bool {
         email.contains("@") && password.count >= 8
@@ -30,6 +37,9 @@ struct LoginView: View{
                     .fontWeight(.bold)
                 
                 TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(.blue))
+                    .focused($focusedField, equals: .email)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .password }
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
@@ -48,6 +58,9 @@ struct LoginView: View{
                             SecureField("Password", text: $password, prompt: Text("Password").foregroundStyle(.red))
                         }
                     }
+                    .focused($focusedField, equals: .password)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField = nil }
                     .textContentType(.password)
                     
                     Button{
@@ -118,6 +131,13 @@ struct LoginView: View{
             .frame(maxWidth: .infinity)
             .containerRelativeFrame(.vertical, alignment: .center)
             .padding(.horizontal)
+            .background{
+                Color.clear
+                    .contentShape(.rect)
+                    .dismissKeyboardOnTap {
+                        focusedField = nil
+                }
+            }
         }
     }
 }
